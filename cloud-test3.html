@@ -26592,12 +26592,20 @@ async function v28InitMain(fb, c) {
   await v28PinToShop(c);
   return v28SnapUp(true);
 }
+/** the open bill on screen gets this phone's number (A-1012 …) — also when items are already on it (owner test 3.1).
+    A re-opened old bill keeps its own number. Returns true when the number changed. */
 function v28FreshBill(c) {
-  if (S.current && (S.current.items || []).length) return;
-  if (S.current && v28IsMine(c, S.current.no)) return;
+  if (!S.current || S.current.reopened || v28IsMine(c, S.current.no)) return false;
+  if ((S.current.items || []).length) {
+    const n = v28Next(c);
+    S.current.no = v28Pre(c) + n;
+    const cc = v27Cfg(); cc.next = n + 1; v27SetCfg(cc);
+    return true;
+  }
   const nx = S.nextBillNo;
   S.current = newBill();
   S.nextBillNo = nx;
+  return true;
 }
 async function v28PinToShop(c) {
   try { const fb = await v27Load(); await fb.F.updateDoc(v27Doc(fb, c), { pinHash: S.ownerPin ? String(S.ownerPin) : null }); }
@@ -26618,6 +26626,8 @@ async function v28Start(fb, c) {
     c = v27Cfg();
     if (!c || !c.v28) return;
   }
+  if (v28FreshBill(c)) save();
+  try { render(); } catch (e) { console.error(e); }      // bill screen shows this phone's number at once
   v28Send();
   v28Listen(fb, c);
   if (c.role === 'main') setTimeout(() => v28SnapUp(false), 4000);
